@@ -37,6 +37,7 @@ class DiaryEditingActivity : BaseDiaryEditingActivity() {
             setupPhotoView()
             setDateTime()
             bindEvent()
+            markEntryLoaded()
             savedInstanceState?.let { restoreContents(it) } ?: run { checkTemporaryDiary(diarySequence) }
             initBottomToolbar()
             toggleSimpleLayout()
@@ -65,76 +66,76 @@ class DiaryEditingActivity : BaseDiaryEditingActivity() {
         }
     }
 
-    override fun saveContents() {
-        lifecycleScope.launch {
-            if (isExistEasterEggDiary(1)) {
-                duplicatedEasterEggWarning()
-            } else {
-                hideSoftInputFromWindow()
-                if (binding.partialEditContents.diaryContents.text
-                        .isNullOrEmpty()
-                ) {
-                    binding.partialEditContents.diaryContents.requestFocus()
-                    makeSnackBar(findViewById(android.R.id.content), getString(R.string.request_content_message))
-                } else {
-                    applyRemoveIndex()
-                    val encryptionPass = intent.getStringExtra(DIARY_ENCRYPT_PASSWORD)
-                    val diary =
-                        when (encryptionPass == null) {
-                            true -> {
-                                DiaryDomain(
-                                    diaryId = diarySequence,
-                                    currentTimeMillis = currentTimeMillis,
-                                    title =
-                                        binding.partialEditContents.diaryTitle.text
-                                            .toString(),
-                                    contents =
-                                        binding.partialEditContents.diaryContents.text
-                                            .toString(),
-                                    symbolSequence = selectedItemPosition,
-                                    isAllDay = binding.partialEditContents.allDay.isChecked,
-                                    photoUris = photoUris.map { it },
-                                    location = location,
-                                    linkedDiaries = ArrayList(linkedDiaries),
-                                )
-                            }
+    override suspend fun saveDiary(): Boolean {
+        if (isExistEasterEggDiary(1)) {
+            duplicatedEasterEggWarning()
+            return false
+        }
+        hideSoftInputFromWindow()
+        if (binding.partialEditContents.diaryContents.text
+                .isNullOrEmpty()
+        ) {
+            binding.partialEditContents.diaryContents.requestFocus()
+            makeSnackBar(findViewById(android.R.id.content), getString(R.string.request_content_message))
+            return false
+        }
 
-                            false -> {
-                                DiaryDomain(
-                                    diaryId = diarySequence,
-                                    currentTimeMillis = currentTimeMillis,
-                                    title =
-                                        JasyptUtils.encrypt(
-                                            binding.partialEditContents.diaryTitle.text
-                                                .toString(),
-                                            encryptionPass,
-                                        ),
-                                    contents =
-                                        JasyptUtils.encrypt(
-                                            binding.partialEditContents.diaryContents.text
-                                                .toString(),
-                                            encryptionPass,
-                                        ),
-                                    isEncrypt = true,
-                                    encryptKeyHash = JasyptUtils.sha256(encryptionPass),
-                                    symbolSequence = selectedItemPosition,
-                                    isAllDay = binding.partialEditContents.allDay.isChecked,
-                                    photoUris = photoUris.map { it },
-                                    location = location,
-                                    linkedDiaries = ArrayList(linkedDiaries),
-                                )
-                            }
-                        }
+        applyRemoveIndex()
+        val encryptionPass = intent.getStringExtra(DIARY_ENCRYPT_PASSWORD)
+        val diary =
+            when (encryptionPass == null) {
+                true -> {
+                    DiaryDomain(
+                        diaryId = diarySequence,
+                        currentTimeMillis = currentTimeMillis,
+                        title =
+                            binding.partialEditContents.diaryTitle.text
+                                .toString(),
+                        contents =
+                            binding.partialEditContents.diaryContents.text
+                                .toString(),
+                        symbolSequence = selectedItemPosition,
+                        isAllDay = binding.partialEditContents.allDay.isChecked,
+                        photoUris = photoUris.map { it },
+                        location = location,
+                        linkedDiaries = ArrayList(linkedDiaries),
+                    )
+                }
 
-                    // The editor edits no tags: they are set from the reading screen's option menu, so this
-                    // update hands no tag list and the tags the entry already carries are left alone (#270).
-                    diaryRepository.updateDiaryWithPhotos(diary)
-                    isDiarySaved = true
-                    clearDraftAfterSave(diarySequence)
-                    TransitionHelper.finishActivityWithTransition(this@DiaryEditingActivity)
+                false -> {
+                    DiaryDomain(
+                        diaryId = diarySequence,
+                        currentTimeMillis = currentTimeMillis,
+                        title =
+                            JasyptUtils.encrypt(
+                                binding.partialEditContents.diaryTitle.text
+                                    .toString(),
+                                encryptionPass,
+                            ),
+                        contents =
+                            JasyptUtils.encrypt(
+                                binding.partialEditContents.diaryContents.text
+                                    .toString(),
+                                encryptionPass,
+                            ),
+                        isEncrypt = true,
+                        encryptKeyHash = JasyptUtils.sha256(encryptionPass),
+                        symbolSequence = selectedItemPosition,
+                        isAllDay = binding.partialEditContents.allDay.isChecked,
+                        photoUris = photoUris.map { it },
+                        location = location,
+                        linkedDiaries = ArrayList(linkedDiaries),
+                    )
                 }
             }
-        }
+
+        // The editor edits no tags: they are set from the reading screen's option menu, so this
+        // update hands no tag list and the tags the entry already carries are left alone (#270).
+        diaryRepository.updateDiaryWithPhotos(diary)
+        isDiarySaved = true
+        clearDraft(diarySequence)
+        TransitionHelper.finishActivityWithTransition(this@DiaryEditingActivity)
+        return true
     }
 
     private fun bindEvent() {

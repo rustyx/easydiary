@@ -349,6 +349,21 @@ class SettingsBasicFragment : Fragment() {
                         }
                     }
 
+                    var enableSaveOnClose by remember { mutableStateOf(requireContext().config.enableSaveOnClose) }
+                    SwitchCard(
+                        title = getString(R.string.save_on_close_title),
+                        description = getString(R.string.save_on_close_summary),
+                        modifier = settingCardModifier,
+                        isOn = enableSaveOnClose,
+                        enableCardViewPolicy = enableCardViewPolicy,
+                        fontFamily = fontFamily,
+                    ) {
+                        requireActivity().run {
+                            enableSaveOnClose = enableSaveOnClose.not()
+                            config.enableSaveOnClose = enableSaveOnClose
+                        }
+                    }
+
                     var timeFormatMode by remember { mutableIntStateOf(requireContext().storedTimeFormat().ordinal) }
                     RadioGroupCard(
                         title = getString(R.string.time_format_setting_title),

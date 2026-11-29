@@ -74,40 +74,40 @@ class DiaryWritingActivity : BaseDiaryEditingActivity() {
         if (!hasShot) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
     }
 
-    override fun saveContents() {
-        lifecycleScope.launch {
-            if (isExistEasterEggDiary(0)) {
-                duplicatedEasterEggWarning()
-            } else {
-                hideSoftInputFromWindow()
-                setLocationInfo()
-                if (binding.partialEditContents.diaryContents.text.isNullOrEmpty()) {
-                    binding.partialEditContents.diaryContents.requestFocus()
-                    makeSnackBar(findViewById(android.R.id.content), getString(R.string.request_content_message))
-                } else {
-                    applyRemoveIndex()
-                    val diary =
-                        Diary(
-                            currentTimeMillis = currentTimeMillis,
-                            title = binding.partialEditContents.diaryTitle.text.toString(),
-                            contents = binding.partialEditContents.diaryContents.text.toString(),
-                            symbolSequence = selectedItemPosition,
-                            isAllDay = binding.partialEditContents.allDay.isChecked,
-                            photoUris = photoUris.map { it },
-                            location = location,
-                        )
-                    diaryRepository.insertDiary(diary)
-                    isDiarySaved = true
-                    clearDraftAfterSave(DiaryEditingConstants.DIARY_SEQUENCE_TEMPORARY)
-                    config.previousActivity = PREVIOUS_ACTIVITY_CREATE
-                    if (isAccessFromOutside()) {
-                        startMainActivityWithClearTask()
-                    } else {
-                        TransitionHelper.finishActivityWithTransition(this@DiaryWritingActivity)
-                    }
-                }
-            }
+    override suspend fun saveDiary(): Boolean {
+        if (isExistEasterEggDiary(0)) {
+            duplicatedEasterEggWarning()
+            return false
         }
+        hideSoftInputFromWindow()
+        setLocationInfo()
+        if (binding.partialEditContents.diaryContents.text.isNullOrEmpty()) {
+            binding.partialEditContents.diaryContents.requestFocus()
+            makeSnackBar(findViewById(android.R.id.content), getString(R.string.request_content_message))
+            return false
+        }
+
+        applyRemoveIndex()
+        val diary =
+            Diary(
+                currentTimeMillis = currentTimeMillis,
+                title = binding.partialEditContents.diaryTitle.text.toString(),
+                contents = binding.partialEditContents.diaryContents.text.toString(),
+                symbolSequence = selectedItemPosition,
+                isAllDay = binding.partialEditContents.allDay.isChecked,
+                photoUris = photoUris.map { it },
+                location = location,
+            )
+        diaryRepository.insertDiary(diary)
+        isDiarySaved = true
+        clearDraft(DiaryEditingConstants.DIARY_SEQUENCE_TEMPORARY)
+        config.previousActivity = PREVIOUS_ACTIVITY_CREATE
+        if (isAccessFromOutside()) {
+            startMainActivityWithClearTask()
+        } else {
+            TransitionHelper.finishActivityWithTransition(this@DiaryWritingActivity)
+        }
+        return true
     }
 
     private fun bindEvent() {

@@ -1041,6 +1041,9 @@ Backs up the database file, without attached photos, to the internal storage of 
     <string name="datetime_setting_summary">Set the date and time display format. (The set display format is applied to most screens except for the timeline and diary creation screens.)</string>
     <string name="all_day_default_title">All day by default</string>
     <string name="all_day_default_summary">New diary entries start with All day checked, so only the date is saved. Uncheck All day on the writing screen to enter a time. This does not affect an existing diary you edit.</string>
+    <string name="save_on_close_title">Save on close</string>
+    <string name="save_on_close_summary">Backing out of the diary editor (back button, back gesture or the close button in the toolbar) saves the entry instead of asking whether to leave without saving. To leave without saving, use Discard changes in the editor menu.</string>
+    <string name="discard_changes">Discard changes</string>
     <string name="time_format_setting_title">Time Format</string>
     <string name="time_format_setting_summary">Choose how the time is displayed on diary screens. The default follows the display format of the device language.</string>
     <string name="time_format_system_default">Default</string>

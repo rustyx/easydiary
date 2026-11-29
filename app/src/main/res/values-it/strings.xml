@@ -1041,6 +1041,9 @@ Salva il file del database, senza le foto allegate, nell\'archivio interno dell\
     <string name="datetime_setting_summary">Imposta il formato di visualizzazione di data e ora. (Il formato si applica alla maggior parte delle schermate, ad eccezione della timeline e della creazione del diario.)</string>
     <string name="all_day_default_title">Tutto il giorno per impostazione predefinita</string>
     <string name="all_day_default_summary">Le nuove voci del diario iniziano con Tutto il giorno selezionato, quindi viene salvata solo la data. Deseleziona Tutto il giorno nella schermata di scrittura per inserire un orario. L\'impostazione non si applica a una voce esistente che modifichi.</string>
+    <string name="save_on_close_title">Salva alla chiusura</string>
+    <string name="save_on_close_summary">Uscire dall\'editor del diario (tasto Indietro, gesto Indietro o pulsante Chiudi della barra degli strumenti) salva la voce invece di chiedere se uscire senza salvare. Per uscire senza salvare, usa Annulla modifiche nel menu dell\'editor.</string>
+    <string name="discard_changes">Annulla modifiche</string>
     <string name="time_format_setting_title">Formato ora</string>
     <string name="time_format_setting_summary">Scegli come viene visualizzata l\'ora nelle schermate del diario. Il valore predefinito segue il formato della lingua del dispositivo.</string>
     <string name="time_format_system_default">Predefinito</string>

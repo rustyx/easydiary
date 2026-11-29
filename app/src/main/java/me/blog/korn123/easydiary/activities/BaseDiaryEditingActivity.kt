@@ -98,6 +98,8 @@ import me.blog.korn123.easydiary.helper.THUMBNAIL_BACKGROUND_ALPHA
 import me.blog.korn123.easydiary.presentation.sketchpad.SketchpadActivity
 import me.blog.korn123.easydiary.utils.DateUtils
 import me.blog.korn123.easydiary.utils.DiaryAutoSavePolicy
+import me.blog.korn123.easydiary.utils.DiaryCloseAction
+import me.blog.korn123.easydiary.utils.DiaryClosePolicy
 import me.blog.korn123.easydiary.utils.DiaryDraftSnapshot
 import me.blog.korn123.easydiary.utils.DiaryDraftTracker
 import me.blog.korn123.easydiary.utils.EasyDiaryUtils
@@ -219,6 +221,10 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
     protected var year = calendarInstance[Calendar.YEAR]
     protected var location: LocationDomain? = null
     protected var isDiarySaved = false
+    private var isSaveInProgress = false
+
+    /** The editor state of an existing entry right after it was loaded, before any edit; null for a new entry. */
+    private var loadedEntrySnapshot: DiaryDraftSnapshot? = null
 
     /***************************************************************************************************
      *   Draft autosave (issue #261)
@@ -349,7 +355,7 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    confirmFinish()
+                    closeEditor()
                 }
             },
         )
@@ -375,19 +381,31 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
         menuInflater.inflate(R.menu.activity_base_diary_editing, menu)
         menu.findItem(R.id.timePicker).isVisible = enableTimePicker
         menu.findItem(R.id.secondsPicker).isVisible = enableSecondsPicker
+        // Backing out saves while 'Save on close' is on, so leaving without saving needs its own action.
+        menu.findItem(R.id.discardContents).isVisible = config.enableSaveOnClose
         return true
     }
 
-    abstract fun saveContents()
+    /**
+     * Validates and stores the entry, then leaves the editor.
+     *
+     * Returns false when the entry was not saved because it is refused (no contents, or a second easter egg
+     * diary); the implementation has already told the user why, and the editor stays open.
+     */
+    protected abstract suspend fun saveDiary(): Boolean
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {
-                confirmFinish()
+                closeEditor()
             }
 
             R.id.saveContents -> {
                 saveContents()
+            }
+
+            R.id.discardContents -> {
+                confirmDiscard()
             }
 
             R.id.datePicker -> {
@@ -510,19 +528,85 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
         }
     }
 
+    /**
+     * Runs [saveDiary] unless a save is already running or done, so a double tap on the save button or a quick
+     * second back press cannot store a new entry twice. [onRefused] runs when the entry could not be saved.
+     */
+    private fun saveContents(onRefused: (() -> Unit)? = null) {
+        if (isSaveInProgress || isDiarySaved) return
+        isSaveInProgress = true
+        lifecycleScope.launch {
+            val isSaved =
+                try {
+                    saveDiary()
+                } finally {
+                    isSaveInProgress = false
+                }
+            if (isSaved.not()) onRefused?.invoke()
+        }
+    }
+
+    /** Backing out of the editor, by the system back or the toolbar up arrow. */
+    private fun closeEditor() {
+        when (DiaryClosePolicy.decide(config.enableSaveOnClose, captureDraftSnapshot(), loadedEntrySnapshot)) {
+            DiaryCloseAction.SAVE -> {
+                // A refused save must not trap the user in the editor: fall back to asking before leaving.
+                saveContents(onRefused = ::confirmFinish)
+            }
+
+            DiaryCloseAction.FINISH -> {
+                finishWithoutSaving()
+            }
+
+            DiaryCloseAction.CONFIRM -> {
+                confirmFinish()
+            }
+        }
+    }
+
+    /**
+     * Records the editor state of the entry just loaded from the database, so backing out of it unchanged does
+     * not save. Call it once the date and time are applied and before restoring an instance state or a draft,
+     * so neither is mistaken for the stored entry.
+     */
+    protected fun markEntryLoaded() {
+        loadedEntrySnapshot = captureDraftSnapshot()
+    }
+
     private fun confirmFinish() {
         showAlertDialog(
             getString(R.string.back_pressed_confirm),
+            { _, _ -> finishWithoutSaving() },
+            { _, _ -> },
+            DialogMode.INFO,
+        )
+    }
+
+    /**
+     * The explicit 'Discard changes' action. Unlike leaving through [confirmFinish], which keeps the autosaved
+     * draft as a safety net, it also removes the draft, so the discarded edit is not offered for restore the
+     * next time the editor opens.
+     */
+    private fun confirmDiscard() {
+        showAlertDialog(
+            getString(R.string.back_pressed_confirm),
             { _, _ ->
-                if (isAccessFromOutside()) {
-                    startMainActivityWithClearTask()
-                } else {
-                    finishActivityWithPauseLock()
+                lifecycleScope.launch {
+                    clearDraft(draftOriginSequence)
+                    finishWithoutSaving()
                 }
             },
             { _, _ -> },
             DialogMode.INFO,
         )
+    }
+
+    private fun finishWithoutSaving() {
+        if (isAccessFromOutside()) {
+            startMainActivityWithClearTask()
+        } else {
+            finishActivityWithPauseLock()
+        }
     }
 
     /**
@@ -630,13 +714,13 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
     }
 
     /**
-     * Removes the draft because the user explicitly saved the entry.
+     * Removes the draft because the user explicitly saved the entry, or explicitly discarded the edit.
      *
      * The generation is bumped first, so an autosave that is still queued writes nothing, and the write lock
      * is taken afterwards, so an insert already running completes before the delete. This editor writes no
      * further draft (issue #261).
      */
-    protected suspend fun clearDraftAfterSave(originSequence: Long) {
+    protected suspend fun clearDraft(originSequence: Long) {
         isDraftFinalized = true
         draftGeneration++
         draftDebounceJob?.cancel()

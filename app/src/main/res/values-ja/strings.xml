@@ -1041,6 +1041,9 @@
     <string name="datetime_setting_summary">日付と時刻の表示形式を設定します。（タイムラインと日記作成画面を除くほとんどの画面に設定された表示形式が適用されます。）</string>
     <string name="all_day_default_title">終日をデフォルトにする</string>
     <string name="all_day_default_summary">新しい日記を作成するとき、終日が最初からオンになります。日付のみが保存され、時刻と秒は00:00:00に設定されます。作成画面で終日をオフにすると時刻を入力できます。（既存の日記を編集するときには適用されません。）</string>
+    <string name="save_on_close_title">閉じるときに保存</string>
+    <string name="save_on_close_summary">日記の編集画面から戻ると（戻るボタン、戻るジェスチャー、ツールバーの閉じるボタン）、保存せずに終了するか確認する代わりに日記を保存します。保存せずに終了するには、編集画面のメニューの「変更を破棄」を使用してください。</string>
+    <string name="discard_changes">変更を破棄</string>
     <string name="time_format_setting_title">時刻の表示形式</string>
     <string name="time_format_setting_summary">日記画面に表示する時刻の形式を選択します。デフォルトは端末の言語の表示形式に従います。</string>
     <string name="time_format_system_default">デフォルト</string>

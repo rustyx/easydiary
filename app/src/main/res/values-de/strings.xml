@@ -1041,6 +1041,9 @@ Sichert die Datenbankdatei ohne angehängte Fotos zum geplanten Tag und zur gepl
     <string name="datetime_setting_summary">Legen Sie das Datums- und Uhrzeitformat fest. (Das eingestellte Format wird auf die meisten Bildschirme mit Ausnahme der Zeitleiste und des Tagebucherstellungsbildschirms angewendet.)</string>
     <string name="all_day_default_title">Ganztägig als Standard</string>
     <string name="all_day_default_summary">Neue Tagebucheinträge starten mit aktivierter Option Ganztägig, daher wird nur das Datum gespeichert. Deaktivieren Sie Ganztägig im Bearbeitungsbildschirm, um eine Uhrzeit einzugeben. Für einen vorhandenen Eintrag, den Sie bearbeiten, gilt diese Einstellung nicht.</string>
+    <string name="save_on_close_title">Beim Schließen speichern</string>
+    <string name="save_on_close_summary">Wenn Sie den Tagebuch-Editor verlassen (Zurück-Taste, Zurück-Geste oder Schließen-Schaltfläche in der Symbolleiste), wird der Eintrag gespeichert, statt nachzufragen, ob ohne Speichern beendet werden soll. Um ohne Speichern zu beenden, verwenden Sie „Änderungen verwerfen“ im Menü des Editors.</string>
+    <string name="discard_changes">Änderungen verwerfen</string>
     <string name="time_format_setting_title">Zeitformat</string>
     <string name="time_format_setting_summary">Wählen Sie, wie die Uhrzeit auf den Tagebuchbildschirmen angezeigt wird. „Standard“ folgt dem Anzeigeformat der Gerätesprache.</string>
     <string name="time_format_system_default">Standard</string>

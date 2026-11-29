@@ -296,6 +296,10 @@ class Config(
         get() = prefs.getBoolean(SETTING_ENABLE_ALL_DAY_DEFAULT, false)
         set(enableAllDayDefault) = prefs.edit { putBoolean(SETTING_ENABLE_ALL_DAY_DEFAULT, enableAllDayDefault) }
 
+    var enableSaveOnClose: Boolean
+        get() = prefs.getBoolean(SETTING_ENABLE_SAVE_ON_CLOSE, false)
+        set(enableSaveOnClose) = prefs.edit { putBoolean(SETTING_ENABLE_SAVE_ON_CLOSE, enableSaveOnClose) }
+
     var enableMarkdown: Boolean
         get() = prefs.getBoolean(SETTING_ENABLE_MARKDOWN, false)
         set(enableMarkdown) = prefs.edit { putBoolean(SETTING_ENABLE_MARKDOWN, enableMarkdown) }
