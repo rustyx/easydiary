@@ -2048,7 +2048,9 @@ fun Context.toggleAppIconColor(
     colorName: String,
 ) {
 //    val className = "${appId.removeSuffix(".debug")}.activities.SplashActivity${appIconColorStrings[colorIndex]}"
-    val className = "${appId.removeSuffix(".debug")}.activities.DiaryMainActivity.$colorName"
+    // The launcher aliases are declared relative to the code namespace, which stays the same when the build uses
+    // another application id (a suffix, or a fork's own id), so the class name must not be derived from appId.
+    val className = "${DiaryMainActivity::class.java.name}.$colorName"
     val state = if (enable) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     try {
         packageManager.setComponentEnabledSetting(ComponentName(appId, className), state, PackageManager.DONT_KILL_APP)
