@@ -27,15 +27,26 @@ configure<ApplicationExtension> {
 
     signingConfigs {
         create("config") {
-            keyAlias = "android"
-            keyPassword = properties.getProperty("storePassword", "")
-            storeFile = file(properties.getProperty("storeFile", "dummy.jks"))
-            storePassword = properties.getProperty("storePassword", "")
+            // The fork's release key lives outside the clone (EASYDIARY_* in ~/.gradle/gradle.properties), so a
+            // re-clone keeps signing with it; without those properties the upstream local.properties setup applies.
+            val forkStoreFile = providers.gradleProperty("EASYDIARY_STORE_FILE").orNull
+            if (forkStoreFile != null) {
+                storeFile = file(forkStoreFile)
+                storePassword = providers.gradleProperty("EASYDIARY_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("EASYDIARY_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("EASYDIARY_KEY_PASSWORD").get()
+            } else {
+                keyAlias = "android"
+                keyPassword = properties.getProperty("storePassword", "")
+                storeFile = file(properties.getProperty("storeFile", "dummy.jks"))
+                storePassword = properties.getProperty("storePassword", "")
+            }
         }
     }
 
     defaultConfig {
-        applicationId = "me.blog.korn123.easydiary"
+        // The fork's own id, so it installs next to the upstream app; the namespace stays upstream's.
+        applicationId = "org.rustyx.easydiary"
         minSdk = 26
         targetSdk = appCompileSdk
         versionCode = appVersionCode
