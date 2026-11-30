@@ -14,15 +14,18 @@ import android.text.Editable
 import android.text.SpannableString
 import android.text.TextWatcher
 import android.util.Log
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.animation.AnimatedVisibility
@@ -95,6 +98,8 @@ import me.blog.korn123.easydiary.extensions.updateTextColors
 import me.blog.korn123.easydiary.helper.AAF_TEST
 import me.blog.korn123.easydiary.helper.DIARY_ATTACH_PHOTO_INDEX
 import me.blog.korn123.easydiary.helper.DIARY_CONTENTS_SCROLL_Y
+import me.blog.korn123.easydiary.helper.DIARY_EDIT_CURSOR_FIELD
+import me.blog.korn123.easydiary.helper.DIARY_EDIT_CURSOR_OFFSET
 import me.blog.korn123.easydiary.helper.DIARY_ENCRYPT_PASSWORD
 import me.blog.korn123.easydiary.helper.DIARY_EXECUTION_MODE
 import me.blog.korn123.easydiary.helper.DIARY_SEQUENCE
@@ -119,6 +124,8 @@ import me.blog.korn123.easydiary.presentation.theme.AppTheme
 import me.blog.korn123.easydiary.presentation.tree.TreeTimelineActivity
 import me.blog.korn123.easydiary.utils.ClickableLinkUtils
 import me.blog.korn123.easydiary.utils.DateUtils
+import me.blog.korn123.easydiary.utils.DiaryEditCursor
+import me.blog.korn123.easydiary.utils.DiaryEditField
 import me.blog.korn123.easydiary.utils.DiaryLinkUtils
 import me.blog.korn123.easydiary.utils.DiaryPdfExporter
 import me.blog.korn123.easydiary.utils.EasyDiaryUtils
@@ -415,15 +422,7 @@ class DiaryReadingActivity : EasyDiaryActivity() {
                 }
 
                 R.id.edit -> {
-                    lifecycleScope.launch {
-                        if (fragment.isEncryptContents()) {
-                            showEncryptPagePopup(fragment, DiaryReadingConstants.EDITING) { inputPass ->
-                                startEditing(fragment, inputPass)
-                            }
-                        } else {
-                            startEditing(fragment)
-                        }
-                    }
+                    editDiary(fragment)
                 }
 
                 R.id.speechOutButton -> {
@@ -443,9 +442,29 @@ class DiaryReadingActivity : EasyDiaryActivity() {
         return true
     }
 
+    /**
+     * Opens the diary of [fragment] in the editor, after asking for its PIN when it is encrypted. [cursor] is where a
+     * double tap on the text asked to put the cursor; the edit menu passes none.
+     */
+    fun editDiary(
+        fragment: PlaceholderFragment,
+        cursor: DiaryEditCursor? = null,
+    ) {
+        lifecycleScope.launch {
+            if (fragment.isEncryptContents()) {
+                showEncryptPagePopup(fragment, DiaryReadingConstants.EDITING) { inputPass ->
+                    startEditing(fragment, inputPass)
+                }
+            } else {
+                startEditing(fragment, cursor = cursor)
+            }
+        }
+    }
+
     private fun startEditing(
         fragment: PlaceholderFragment,
         inputPass: String? = null,
+        cursor: DiaryEditCursor? = null,
     ) {
         val updateDiaryIntent =
             Intent(this@DiaryReadingActivity, DiaryEditingActivity::class.java).apply {
@@ -453,6 +472,10 @@ class DiaryReadingActivity : EasyDiaryActivity() {
                 putExtra(DIARY_CONTENTS_SCROLL_Y, fragment.getContentsPositionY())
                 inputPass?.let {
                     putExtra(DIARY_ENCRYPT_PASSWORD, it)
+                }
+                cursor?.let {
+                    putExtra(DIARY_EDIT_CURSOR_FIELD, it.field.name)
+                    putExtra(DIARY_EDIT_CURSOR_OFFSET, it.offset)
                 }
             }
         TransitionHelper.startActivityWithTransition(this@DiaryReadingActivity, updateDiaryIntent)
@@ -1149,6 +1172,8 @@ class DiaryReadingActivity : EasyDiaryActivity() {
         private val viewModel: DiaryReadViewModel by viewModels()
         private var primaryColor = 0
         private var storedContents: String? = null
+        private var storedTitle: String? = null
+        private var isStoredEncrypted = false
 
         /** The tags of the entry shown, drawn as chips below the contents (issue #270). */
         private var tagsState by mutableStateOf<List<TagDomain>>(emptyList())
@@ -1190,6 +1215,8 @@ class DiaryReadingActivity : EasyDiaryActivity() {
             setFontsTypeface()
             setFontsSize()
             initContents()
+            attachDoubleTapToEdit(binding.diaryTitle, DiaryEditField.TITLE) { storedTitle }
+            attachDoubleTapToEdit(binding.diaryContents, DiaryEditField.CONTENTS) { storedContents }
 
             binding.composeView.setContent {
                 AppTheme {
@@ -1404,6 +1431,8 @@ class DiaryReadingActivity : EasyDiaryActivity() {
             lifecycleScope.launch {
                 val diaryDto = diaryViewModel.findDiaryById(getSequence()) ?: return@launch
                 tagsState = diaryDto.tags
+                storedTitle = diaryDto.title
+                isStoredEncrypted = diaryDto.isEncrypt
                 binding.run {
                     diaryTitle.visibility =
                         if (diaryDto.title.isEmpty()) View.GONE else View.VISIBLE
@@ -1587,6 +1616,43 @@ class DiaryReadingActivity : EasyDiaryActivity() {
             }
 
             return result
+        }
+
+        /**
+         * A double tap on [textView] opens the editor with the cursor where the user tapped. The second tap is
+         * consumed, otherwise the selectable text would also select the word under it; a single tap (links) and a
+         * long press (text selection) keep working.
+         */
+        @SuppressLint("ClickableViewAccessibility")
+        private fun attachDoubleTapToEdit(
+            textView: TextView,
+            field: DiaryEditField,
+            storedText: () -> String?,
+        ) {
+            var isDoubleTapGesture = false
+            val detector =
+                GestureDetector(
+                    requireContext(),
+                    object : GestureDetector.SimpleOnGestureListener() {
+                        override fun onDoubleTap(e: MotionEvent): Boolean {
+                            val cursor =
+                                DiaryEditCursor.at(
+                                    field = field,
+                                    displayedText = textView.text.toString(),
+                                    storedText = storedText(),
+                                    displayedOffset = textView.getOffsetForPosition(e.x, e.y),
+                                    isEncrypted = isStoredEncrypted,
+                                )
+                            (activity as? DiaryReadingActivity)?.editDiary(this@PlaceholderFragment, cursor)
+                            return true
+                        }
+                    },
+                )
+            textView.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) isDoubleTapGesture = false
+                if (detector.onTouchEvent(event)) isDoubleTapGesture = true
+                isDoubleTapGesture
+            }
         }
 
         fun getContentsPositionY(): Int = (binding.diaryContents.parent.parent.parent as ScrollView).scrollY
