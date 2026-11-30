@@ -33,6 +33,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +77,8 @@ import me.blog.korn123.easydiary.helper.CALENDAR_START_DAY_SATURDAY
 import me.blog.korn123.easydiary.helper.CALENDAR_START_DAY_SUNDAY
 import me.blog.korn123.easydiary.helper.CAPTURE_CAMERA_FILE_NAME
 import me.blog.korn123.easydiary.helper.DIARY_CONTENTS_SCROLL_Y
+import me.blog.korn123.easydiary.helper.DIARY_EDIT_CURSOR_FIELD
+import me.blog.korn123.easydiary.helper.DIARY_EDIT_CURSOR_OFFSET
 import me.blog.korn123.easydiary.helper.DIARY_ENCRYPT_PASSWORD
 import me.blog.korn123.easydiary.helper.DIARY_PHOTO_DIRECTORY
 import me.blog.korn123.easydiary.helper.DiaryEditingConstants
@@ -100,6 +104,8 @@ import me.blog.korn123.easydiary.utils.DateUtils
 import me.blog.korn123.easydiary.utils.DiaryAutoSavePolicy
 import me.blog.korn123.easydiary.utils.DiaryDraftSnapshot
 import me.blog.korn123.easydiary.utils.DiaryDraftTracker
+import me.blog.korn123.easydiary.utils.DiaryEditCursor
+import me.blog.korn123.easydiary.utils.DiaryEditField
 import me.blog.korn123.easydiary.utils.EasyDiaryUtils
 import me.blog.korn123.easydiary.utils.EasyDiaryUtils.createBackgroundGradientDrawable
 import me.blog.korn123.easydiary.utils.JasyptUtils
@@ -219,6 +225,9 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
     protected var year = calendarInstance[Calendar.YEAR]
     protected var location: LocationDomain? = null
     protected var isDiarySaved = false
+
+    /** The cursor a double tap on the reading screen asked for is placed once, on the entry first loaded. */
+    private var isEditCursorApplied = false
 
     /***************************************************************************************************
      *   Draft autosave (issue #261)
@@ -1078,6 +1087,33 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
         }
     }
 
+    /**
+     * Puts the cursor where the user double tapped the reading screen and opens the keyboard, so typing goes
+     * straight there. Applied once: a draft restored afterwards must not move the cursor of what the user sees.
+     */
+    private fun applyEditCursorOnce() {
+        if (isEditCursorApplied) return
+        isEditCursorApplied = true
+        val field =
+            intent.getStringExtra(DIARY_EDIT_CURSOR_FIELD)?.let { name ->
+                DiaryEditField.entries.firstOrNull { it.name == name }
+            } ?: return
+        val offset = intent.getIntExtra(DIARY_EDIT_CURSOR_OFFSET, -1)
+        if (offset < 0) return
+        val editText =
+            when (field) {
+                DiaryEditField.TITLE -> binding.partialEditContents.diaryTitle
+                DiaryEditField.CONTENTS -> binding.partialEditContents.diaryContents
+            }
+        // Posted, so the scroll position taken over from the reading screen is applied first and the cursor
+        // then scrolls into view if it is not.
+        editText.post {
+            editText.requestFocus()
+            editText.setSelection(DiaryEditCursor.clamp(offset, editText.length()))
+            WindowCompat.getInsetsController(window, editText).show(WindowInsetsCompat.Type.ime())
+        }
+    }
+
     protected fun initData(diary: DiaryDomain) {
         val attachedPhotos = binding.partialEditContents.partialEditPhotoContainer.photoContainer.childCount
         if (config.enableDebugOptionToastAttachedPhoto) makeToast("attachedPhotos: $attachedPhotos, ${photoUris.size}")
@@ -1122,6 +1158,7 @@ abstract class BaseDiaryEditingActivity : EasyDiaryActivity() {
         } else {
             binding.partialEditContents.diaryContents.requestFocus()
         }
+        applyEditCursorOnce()
 
         diary.photoUris.let {
             photoUris.addAll(it)
