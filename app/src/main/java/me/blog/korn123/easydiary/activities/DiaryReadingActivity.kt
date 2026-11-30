@@ -1215,8 +1215,23 @@ class DiaryReadingActivity : EasyDiaryActivity() {
             setFontsTypeface()
             setFontsSize()
             initContents()
-            attachDoubleTapToEdit(binding.diaryTitle, DiaryEditField.TITLE) { storedTitle }
-            attachDoubleTapToEdit(binding.diaryContents, DiaryEditField.CONTENTS) { storedContents }
+            attachDoubleTapToEdit(binding.diaryTitle) { e ->
+                editAt(cursorAtTap(binding.diaryTitle, DiaryEditField.TITLE, storedTitle, e))
+            }
+            attachDoubleTapToEdit(binding.diaryContents) { e ->
+                editAt(cursorAtTap(binding.diaryContents, DiaryEditField.CONTENTS, storedContents, e))
+            }
+            // The free space below the entry belongs to the scroll view, not to the text: a double tap there continues
+            // the contents, so the cursor goes to their end. Taps on the rows above (date, photos, location) are left
+            // alone.
+            attachDoubleTapToEdit(binding.scrollDiaryContents) { e ->
+                val content = binding.scrollDiaryContents.getChildAt(0)
+                if (content == null || e.y + binding.scrollDiaryContents.scrollY < content.bottom) {
+                    false
+                } else {
+                    editAt(DiaryEditCursor.atEnd(DiaryEditField.CONTENTS, storedContents, isStoredEncrypted))
+                }
+            }
 
             binding.composeView.setContent {
                 AppTheme {
@@ -1618,37 +1633,45 @@ class DiaryReadingActivity : EasyDiaryActivity() {
             return result
         }
 
+        /** The cursor for a double tap at [e] on [textView], which shows [storedText] of [field]. */
+        private fun cursorAtTap(
+            textView: TextView,
+            field: DiaryEditField,
+            storedText: String?,
+            e: MotionEvent,
+        ): DiaryEditCursor? =
+            DiaryEditCursor.at(
+                field = field,
+                displayedText = textView.text.toString(),
+                storedText = storedText,
+                displayedOffset = textView.getOffsetForPosition(e.x, e.y),
+                isEncrypted = isStoredEncrypted,
+            )
+
+        private fun editAt(cursor: DiaryEditCursor?): Boolean {
+            (activity as? DiaryReadingActivity)?.editDiary(this, cursor)
+            return true
+        }
+
         /**
-         * A double tap on [textView] opens the editor with the cursor where the user tapped. The second tap is
-         * consumed, otherwise the selectable text would also select the word under it; a single tap (links) and a
-         * long press (text selection) keep working.
+         * Runs [onDoubleTap] for a double tap on [view]; it returns whether it took the gesture. A taken second tap
+         * is consumed, otherwise the selectable text would also select the word under it; a single tap (links), a
+         * long press (text selection) and scrolling keep working.
          */
         @SuppressLint("ClickableViewAccessibility")
         private fun attachDoubleTapToEdit(
-            textView: TextView,
-            field: DiaryEditField,
-            storedText: () -> String?,
+            view: View,
+            onDoubleTap: (MotionEvent) -> Boolean,
         ) {
             var isDoubleTapGesture = false
             val detector =
                 GestureDetector(
                     requireContext(),
                     object : GestureDetector.SimpleOnGestureListener() {
-                        override fun onDoubleTap(e: MotionEvent): Boolean {
-                            val cursor =
-                                DiaryEditCursor.at(
-                                    field = field,
-                                    displayedText = textView.text.toString(),
-                                    storedText = storedText(),
-                                    displayedOffset = textView.getOffsetForPosition(e.x, e.y),
-                                    isEncrypted = isStoredEncrypted,
-                                )
-                            (activity as? DiaryReadingActivity)?.editDiary(this@PlaceholderFragment, cursor)
-                            return true
-                        }
+                        override fun onDoubleTap(e: MotionEvent): Boolean = onDoubleTap(e)
                     },
                 )
-            textView.setOnTouchListener { _, event ->
+            view.setOnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) isDoubleTapGesture = false
                 if (detector.onTouchEvent(event)) isDoubleTapGesture = true
                 isDoubleTapGesture
