@@ -48,6 +48,19 @@ class DiaryEditCursorTest {
     }
 
     @Test
+    fun `a tap below the entry puts the cursor at the end of the stored text, rendered or not`() {
+        assertEquals(DiaryEditCursor(DiaryEditField.CONTENTS, contents.length), DiaryEditCursor.atEnd(DiaryEditField.CONTENTS, contents, false))
+        assertEquals(DiaryEditCursor(DiaryEditField.CONTENTS, 13), DiaryEditCursor.atEnd(DiaryEditField.CONTENTS, "**bold** word", false))
+        assertEquals(DiaryEditCursor(DiaryEditField.CONTENTS, 0), DiaryEditCursor.atEnd(DiaryEditField.CONTENTS, "", false))
+    }
+
+    @Test
+    fun `a tap below an encrypted or unloaded entry gives no cursor`() {
+        assertNull(DiaryEditCursor.atEnd(DiaryEditField.CONTENTS, contents, true))
+        assertNull(DiaryEditCursor.atEnd(DiaryEditField.CONTENTS, null, false))
+    }
+
+    @Test
     fun `the offset is kept inside the text the editor loaded`() {
         assertEquals(5, DiaryEditCursor.clamp(5, 10))
         assertEquals(3, DiaryEditCursor.clamp(8, 3))

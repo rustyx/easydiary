@@ -38,6 +38,21 @@ data class DiaryEditCursor(
                 else -> DiaryEditCursor(field, displayedOffset)
             }
 
+        /**
+         * The cursor at the end of [storedText], for a double tap below the entry: whatever the reading screen
+         * renders, the end of the stored text is where writing continues. None for an encrypted entry, whose
+         * decrypted length the reading screen does not know, or one that is not loaded yet.
+         */
+        fun atEnd(
+            field: DiaryEditField,
+            storedText: String?,
+            isEncrypted: Boolean,
+        ): DiaryEditCursor? =
+            when {
+                isEncrypted || storedText == null -> null
+                else -> DiaryEditCursor(field, storedText.length)
+            }
+
         /** Keeps [offset] inside a text of [length], in case the entry changed after the reading screen showed it. */
         fun clamp(
             offset: Int,
